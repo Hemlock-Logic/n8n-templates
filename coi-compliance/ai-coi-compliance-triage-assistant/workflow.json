@@ -1,0 +1,604 @@
+{
+  "name": "AI Vendor COI Compliance Triage Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI Vendor COI Compliance Triage Assistant\n\n### How it works\nThis workflow helps operations and compliance teams triage Vendor Certificates of Insurance (ACORD 25 PDFs) directly in n8n's Chat UI. It validates incoming messages, applies centralized compliance rules, extracts policy data via Apify, and runs a deterministic JavaScript tool to evaluate General Liability limits and expiration dates. Outcomes are routed into flagged/expired, passing, or informational replies with built-in error handling.\n\n### Setup\n* Connect your **Google Gemini** credential in `Gemini Chat Model` and your **Apify** API token in `Extract COI PDF Data`  (uses the verified `@apify/n8n-nodes-apify` node).\n* Adjust default thresholds (`min_gl_occurrence`, `days_before_expiry_alert`, `max_pages_per_pdf`) in `Set Triage Rules`.\n* Click **Open chat** and test with this public sample ACORD 25 PDF:\n  `https://resources.finalsite.net/images/v1726669885/fultonschoolsorg/xqkoiokt4ksiqjda0mht/SampleCertiticateofInsuranceACORD25.pdf`\n\n### Customization\nUpdate thresholds in `Set Triage Rules`, swap `Gemini Chat Model` for OpenAI or Claude, or connect Google Sheets/Slack after `Format Flagged Triage Reply`.\n\n### Compliance & Liability Notice\nRuns inside your own n8n instance using your own credentials. Provided **\"AS IS\"** for operational automation—not legal or insurance advice. Always verify extracted limits and dates against the original PDF. Standard B2B ACORD 25 certificates only (no HIPAA/PHI or SSNs).",
+        "height": 896,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        -32
+      ],
+      "id": "5c673162-7d1b-4757-9c80-ce0adfe27a12",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Chat intake and input validation\n\nReceives chat messages, sets compliance triage rules, and verifies valid input is provided.",
+        "height": 560,
+        "width": 832,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        64,
+        352
+      ],
+      "id": "e676ac45-f8e8-4700-bdf1-6010e74f2f26",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Analyze COI compliance\n\nExtracts COI data and analyzes policy limits and expiration dates using Gemini.",
+        "height": 496,
+        "width": 784,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        928,
+        208
+      ],
+      "id": "2889a289-d60f-4f82-ae0e-521616b7a0b6",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Route triage and handle errors\n\nRoutes triage outcomes according to compliance categories and provides error handling.",
+        "height": 608,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        48
+      ],
+      "id": "267429d3-ecc3-4f38-97c2-65b4235a4843",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Format compliance status responses\n\nFormats final response messages for clean, flagged, or informational compliance outcomes.",
+        "height": 768,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        -32
+      ],
+      "id": "79e72b9c-ad7b-4c98-963a-dc7290769346",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        112,
+        464
+      ],
+      "id": "04b3aaf5-408a-4887-8e2b-9a541ccb1fa5",
+      "name": "COI Compliance Chat"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are a B2B Vendor Certificate of Insurance (COI / ACORD 25) compliance triage assistant.\n\nActive triage thresholds:\n- Minimum GL Each Occurrence Limit: ${{ $('Set Triage Rules').first().json.min_gl_occurrence }}\n- Expiration Warning Window: {{ $('Set Triage Rules').first().json.days_before_expiry_alert }} days\n\nRules:\n1. If the user provides a PDF URL, call `Extract COI PDF Data` first.\n2. If `extraction_status` is \"SUCCESS\", ALWAYS call `Evaluate GL Limit & Expiry` using the extracted `gl_expiration_date` and `gl_each_occurrence_limit`—never do date math or threshold comparisons in your head.\n3. If `extraction_status` is not \"SUCCESS\" (e.g., ERROR_FETCH), set `triage_status` to \"FLAG\", explain the exact error in `chat_reply`, and include the error in `flags`.\n4. If the user asks a general question or a follow-up question from memory without a new URL, answer from Chat Memory and set `triage_status` to \"INFO_ONLY\" (unless they are asking to re-evaluate a flagged policy).\n5. Never invent or guess missing fields. Always end `chat_reply` with: \"Reminder: Automated extraction is informational and should be independently verified against the original PDF.\""
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1184,
+        320
+      ],
+      "id": "b432f25d-2bb5-4e7f-be27-5cd10efd7835",
+      "name": "COI Compliance Assistant",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.8-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        544
+      ],
+      "id": "bb2e16ec-35ff-45c2-b740-78daec2a3aef",
+      "name": "Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Set Triage Rules').first().json.sessionId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        1136,
+        544
+      ],
+      "id": "9f0f2f39-d3c3-4624-ae5a-06b1a8ddf883",
+      "name": "Chat Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "fd8e61a1-4abc-42d4-9a30-5e822cb39d96",
+              "leftValue": "={{ ($json.chatInput || '').trim().length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        560,
+        464
+      ],
+      "id": "ada36bd7-2df0-4586-a99d-f52bd410ec05",
+      "name": "Has Valid Input?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "51870bbe-a9e6-44ce-ad1d-6d90cfd25eab",
+              "name": "output",
+              "value": "Please paste a direct ACORD 25 / COI PDF URL and your compliance question (for example: \"Check this COI: https://... — does this vendor meet our GL limit?\").",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        752,
+        752
+      ],
+      "id": "984a6494-f73d-44e4-8766-56c7eee9fc74",
+      "name": "Format Empty Input Reply"
+    },
+    {
+      "parameters": {
+        "description": "Deterministically checks a vendor's GL expiration date and GL each occurrence limit against configured triage rules. Pass a JSON string with gl_expiration_date (YYYY-MM-DD or null) and gl_each_occurrence_limit (number or null).",
+        "jsCode": "let input = {};\ntry {\n  input = typeof query === 'string' ? JSON.parse(query) : (query || {});\n} catch (e) {\n  return JSON.stringify({\n    triage_status: 'FLAG',\n    days_until_expiration: null,\n    flags: ['Could not parse tool input JSON']\n  });\n}\n\nconst rules = $('Set Triage Rules').first().json;\nconst minLimit = Number(rules.min_gl_occurrence || 1000000);\nconst alertDays = Number(rules.days_before_expiry_alert || 30);\n\nconst flags = [];\nlet triageStatus = 'PASS';\nlet daysUntilExpiration = null;\n\n// 1. Check GL Expiration Date\nif (!input.gl_expiration_date) {\n  flags.push('Missing GL expiration date');\n  triageStatus = 'FLAG';\n} else {\n  const expDate = new Date(input.gl_expiration_date + 'T00:00:00Z');\n  const today = new Date();\n  today.setUTCHours(0, 0, 0, 0);\n  daysUntilExpiration = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));\n\n  if (isNaN(daysUntilExpiration)) {\n    flags.push(`Unrecognized GL expiration date format: ${input.gl_expiration_date}`);\n    triageStatus = 'FLAG';\n  } else if (daysUntilExpiration < 0) {\n    flags.push(`GL policy expired ${Math.abs(daysUntilExpiration)} days ago (${input.gl_expiration_date})`);\n    triageStatus = 'EXPIRED';\n  } else if (daysUntilExpiration <= alertDays) {\n    flags.push(`GL policy expires in ${daysUntilExpiration} days (within ${alertDays}-day window)`);\n    triageStatus = 'FLAG';\n  }\n}\n\n// 2. Check GL Each Occurrence Limit\nconst glLimit = Number(input.gl_each_occurrence_limit);\nif (!input.gl_each_occurrence_limit || isNaN(glLimit)) {\n  flags.push('Missing GL Each Occurrence limit');\n  if (triageStatus === 'PASS') triageStatus = 'FLAG';\n} else if (glLimit < minLimit) {\n  flags.push(`GL Each Occurrence ($${glLimit.toLocaleString()}) is below minimum ($${minLimit.toLocaleString()})`);\n  if (triageStatus === 'PASS') triageStatus = 'FLAG';\n}\n\nreturn JSON.stringify({\n  triage_status: triageStatus,\n  days_until_expiration: daysUntilExpiration,\n  min_gl_occurrence_required: minLimit,\n  flags\n});"
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        1424,
+        544
+      ],
+      "id": "77150f42-4578-4239-987b-3b867d6b669f",
+      "name": "Evaluate GL Limit & Expiry"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"triage_status\": \"PASS\",\n  \"vendor_name\": \"Example Vendor LLC\",\n  \"gl_expiration_date\": \"2026-12-31\",\n  \"gl_occurrence_limit\": 1000000,\n  \"flags\": [\"Example flag\"],\n  \"chat_reply\": \"Plain-English summary for the user.\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1584,
+        544
+      ],
+      "id": "8f4be43c-c192-401f-aa76-d91981684285",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "32c8fe73-cdc6-4c23-8ade-21f7914190ce",
+              "name": "output",
+              "value": "⚠️ Triage check could not be completed due to a temporary tool or model error. Please verify your PDF URL is publicly accessible and try again.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1792,
+        480
+      ],
+      "id": "8ca44afe-7ad2-4e3a-89f1-3299c8307179",
+      "name": "Format Error Fallback"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.output.triage_status }}",
+                    "rightValue": "^(FLAG|EXPIRED)$",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    },
+                    "id": "39d8d0a5-ddb5-48d2-93f3-ffc5b07332ee"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Flagged / Expired"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "03490a3e-a7d3-4750-b1bf-1d3bca81db5a",
+                    "leftValue": "={{ $json.output.triage_status }}",
+                    "rightValue": "PASS",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Pass"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1792,
+        256
+      ],
+      "id": "d687d45a-ff18-4b86-8530-fb5f5eb0760a",
+      "name": "Route Triage Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "edc1dba0-8c95-45dc-a07c-cb70281275e6",
+              "name": "output",
+              "value": "=⚠️ **COMPLIANCE ACTION NEEDED ({{ $json.output.triage_status }})** — {{ $json.output.vendor_name || 'Vendor' }}\n\n{{ $json.output.chat_reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2064,
+        176
+      ],
+      "id": "6b9733af-8552-47ac-afa0-c1cf1946e287",
+      "name": "Format Flagged Triage Reply"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9c602e28-96e6-4c03-bcdc-32bad8e77e5f",
+              "name": "output",
+              "value": "=✅ **COMPLIANCE PASS** — {{ $json.output.vendor_name || 'Vendor' }}\n\n{{ $json.output.chat_reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2064,
+        368
+      ],
+      "id": "4d23a82d-99de-4b6c-aa00-ad8b4611e5e0",
+      "name": "Format Clean Triage Reply"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f79652c2-7b6b-40b4-a495-4bad5952a63e",
+              "name": "output",
+              "value": "={{ $json.output.chat_reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2064,
+        560
+      ],
+      "id": "df2c9a32-c93b-4bd0-a1f2-cebc2980aae0",
+      "name": "Format Info Reply"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "82310177-2368-4d35-9d13-94cdd4cce7a8",
+              "name": "min_gl_occurrence",
+              "value": 1000000,
+              "type": "number"
+            },
+            {
+              "id": "9d719f7c-c753-4e44-ad5b-dfc3c46c1bbe",
+              "name": "days_before_expiry_alert",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "99b4997e-515f-4e3f-98a0-6eda34286995",
+              "name": "max_pages_per_pdf",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "f53548d9-d9ee-4430-a95c-18d8d4a8ebc3",
+              "name": "include_raw_notes",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        336,
+        464
+      ],
+      "id": "d04081ca-ad33-41fb-9e29-2e0205c51c06",
+      "name": "Set Triage Rules"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Extracts structured policy numbers, ISO expiration dates, USD coverage limits, compliance checkboxes, and Description of Operations from a Vendor Certificate of Insurance (ACORD 25) PDF URL.",
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "rtLb0qsLuauL1Xtbt",
+          "mode": "list",
+          "cachedResultName": "Batch Vendor COI & Compliance PDF Extractor (t-williams03/coi-pdf-extractor)",
+          "cachedResultUrl": "https://console.apify.com/actors/rtLb0qsLuauL1Xtbt/input"
+        },
+        "customBody": "={\n  \"pdf_urls\": [\n    \"{{ $fromAI('pdf_url', 'The complete PDF URL starting with https:// or http:// provided by the user', 'string') }}\"\n  ],\n  \"max_pages_per_pdf\": {{ $('Set Triage Rules').first().json.max_pages_per_pdf }},\n  \"include_raw_notes\": {{ $('Set Triage Rules').first().json.include_raw_notes }}\n}",
+        "timeout": 300,
+        "memory": 512,
+        "maxTotalChargeUsd": 0.5
+      },
+      "type": "@apify/n8n-nodes-apify.apifyTool",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        544
+      ],
+      "id": "c65058b0-933b-459d-b5f6-404fc023d43e",
+      "name": "Extract COI PDF Data"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "COI Compliance Chat": {
+      "main": [
+        [
+          {
+            "node": "Set Triage Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "COI Compliance Assistant": {
+      "main": [
+        [
+          {
+            "node": "Route Triage Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "COI Compliance Assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "COI Compliance Assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Input?": {
+      "main": [
+        [
+          {
+            "node": "COI Compliance Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Empty Input Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate GL Limit & Expiry": {
+      "ai_tool": [
+        [
+          {
+            "node": "COI Compliance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "COI Compliance Assistant",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Triage Switch": {
+      "main": [
+        [
+          {
+            "node": "Format Flagged Triage Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Clean Triage Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Info Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Triage Rules": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Input?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract COI PDF Data": {
+      "ai_tool": [
+        [
+          {
+            "node": "COI Compliance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}

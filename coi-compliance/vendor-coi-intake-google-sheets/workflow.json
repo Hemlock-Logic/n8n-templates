@@ -1,0 +1,636 @@
+{
+  "name": "Vendor COI PDF Intake Form - Google Sheets Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Vendor COI PDF Intake Form - Google Sheets Tracker\n@[youtube](rRiTLvgdvbY)\n### How it works\nThis workflow provides a stateful n8n intake app for vendor Certificates of Insurance (ACORD 25 PDFs). A user submits a PDF URL, the workflow extracts structured coverage fields via Apify, calculates General Liability expiration status (`ACTIVE`, `EXPIRING_SOON`, `EXPIRED`, or `MISSING`), upserts the vendor record in Google Sheets to prevent duplicates, and returns an instant confirmation or error screen to the submitter.\n\n### Setup steps\n* **Form Trigger (`When COI PDF URL Submitted`):** Collects the public COI PDF URL (`pdf_url`).\n* **Config (`Set Extraction Parameters`):** Set `max_pages_per_pdf` (default `10`), `include_raw_notes` (`false`), and `gl_expiry_warning_days` (default `30`).\n* **Apify (`Execute COI PDF Extractor`):** Connect your Apify credential and select `coi-pdf-extractor`.\n* **Google Sheets (`Upsert COI Row`):** Connect Google Sheets OAuth2, select your spreadsheet/tab (`COI Extractor`), keep **Mapping Column Mode** on `Map Automatically`, **Column to Match On** set to `insured_vendor_name`, and **Handling Extra Fields** set to `Ignore It`.\n\n### Customization\nAdjust `max_pages_per_pdf`, `include_raw_notes`, or `gl_expiry_warning_days` in `Set Extraction Parameters` without editing JavaScript.\n\n### Quick Test & Sheet Headers\n* **Sample ACORD 25 PDF:** `https://resources.finalsite.net/images/v1726669885/fultonschoolsorg/xqkoiokt4ksiqjda0mht/SampleCertiticateofInsuranceACORD25.pdf`\n* **Recommended `COI Extractor` Tab Headers (Row 1):** `insured_vendor_name` | `certificate_holder_name` | `producer_agency_name` | `certificate_date` | `gl_policy_number` | `gl_effective_date` | `gl_expiration_date` | `gl_each_occurrence_limit` | `gl_general_aggregate_limit` | `wc_policy_number` | `wc_expiration_date` | `auto_expiration_date` | `auto_combined_single_limit` | `additional_insured_checked` | `waiver_of_subrogation_checked` | `umbrella_policy_present` | `umbrella_each_occurrence_limit` | `source_url` | `gl_status` | `days_until_gl_expiration`\n\n### Compliance & Liability Notice\n* **Self-Hosted Data Control:** Runs inside your own n8n instance using your own credentials. The creator never has access to your files or vendor data.\n* **Human-in-the-Loop Verification:** Provided **\"AS IS\"** for operational automation—not legal or insurance compliance advice. Always verify extracted limits, dates, and endorsements against the original PDF.\n* **Acceptable Documents:** Standard B2B commercial insurance certificates (ACORD 25) only. Do not route HIPAA/medical records, SSNs, or regulated consumer PII.\n\n",
+        "height": 1232,
+        "width": 720,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -736,
+        -528
+      ],
+      "id": "3b38e778-e11f-4b00-8d9e-443c3105e857",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Collect intake settings\n\nStarts the workflow from a submitted COI PDF URL and prepares the extraction configuration values used downstream.",
+        "height": 336,
+        "width": 416,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        16,
+        -96
+      ],
+      "id": "de05df4d-285f-4e50-bbc7-c781439fe2aa",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Extract and evaluate COI\n\nRuns the configured PDF extractor through Apify and checks whether the extraction completed successfully before branching the workflow.",
+        "height": 336,
+        "width": 496,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -96
+      ],
+      "id": "d950a182-2c6f-4411-8837-335470ebe252",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Record extraction outcome\nTrue branch calculates GL expiration status (`ACTIVE` / `EXPIRING_SOON` / `EXPIRED`), upserts the vendor row in Google Sheets by `insured_vendor_name`, and displays a confirmation screen. False branch formats failed/skipped PDFs (`ERROR_FETCH`, `ERROR_ENCRYPTED`, etc.) and returns a clean error screen.",
+        "height": 528,
+        "width": 688,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -176
+      ],
+      "id": "f2848954-4e60-4d18-a6f8-b54a08359f60",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "formTitle": "Submit COI PDF URL",
+        "formDescription": "Paste a direct URL to a Vendor Certificate of Insurance (ACORD 25 PDF)",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "pdf_url",
+              "placeholder": "https://example.com/vendor-coi.pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "85db4b26-5d03-49b2-9966-b33833083dfd",
+      "name": "When COI PDF URL Submitted",
+      "type": "n8n-nodes-base.formTrigger",
+      "position": [
+        80,
+        64
+      ],
+      "typeVersion": 2.6
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "09aa47d9-1c06-4c73-bd6c-d4b0ae113382",
+              "name": "pdf_url",
+              "type": "string",
+              "value": "={{ $json.pdf_url }}"
+            },
+            {
+              "id": "2805551f-8164-462a-b191-59fa4f149742",
+              "name": "max_pages_per_pdf",
+              "type": "number",
+              "value": 10
+            },
+            {
+              "id": "4b4681b6-d8b2-4da3-90b4-18c383ac3799",
+              "name": "include_raw_notes",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "cc7539a3-02a9-42f3-849b-2508651e83ca",
+              "name": "gl_expiry_warning_days",
+              "value": 30,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "56336a92-3380-44da-961c-cf99f67c995b",
+      "name": "Set Extraction Parameters",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        304,
+        64
+      ],
+      "typeVersion": 3.5
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rtLb0qsLuauL1Xtbt",
+          "cachedResultUrl": "https://console.apify.com/actors/rtLb0qsLuauL1Xtbt/input",
+          "cachedResultName": "Batch Vendor COI & Compliance PDF Extractor (t-williams03/coi-pdf-extractor)"
+        },
+        "customBody": "={\n  \"pdf_urls\": [\n    \"{{ $json.pdf_url }}\"\n  ],\n  \"max_pages_per_pdf\": {{ $json.max_pages_per_pdf }},\n  \"include_raw_notes\": {{ $json.include_raw_notes }}\n}",
+        "timeout": {},
+        "memory": 512,
+        "maxTotalChargeUsd": {}
+      },
+      "id": "ec0813c0-360a-427b-bc6d-43eb845d941c",
+      "name": "Execute COI PDF Extractor",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "position": [
+        528,
+        64
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "9d6adffd-dc5e-426f-8176-ce58246120d9",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.extraction_status }}",
+              "rightValue": "SUCCESS"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9931848c-804e-4088-970b-feb26f1cfc33",
+      "name": "Check Extraction Success",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        752,
+        64
+      ],
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "966b945a-2e02-450e-9e9d-d71b2e74c681",
+              "name": "=extraction_status",
+              "type": "string",
+              "value": "={{ $('Execute COI PDF Extractor').item.json.extraction_status }}"
+            },
+            {
+              "id": "d61bf326-3529-444d-9c5f-82f5dbcdc67e",
+              "name": "=error_message",
+              "type": "string",
+              "value": "={{ $('Execute COI PDF Extractor').item.json.error_message }}"
+            },
+            {
+              "id": "c6cbb364-d2c8-4d79-8af5-c66c8ea89a5b",
+              "name": "=source_url",
+              "type": "string",
+              "value": "={{ $('Execute COI PDF Extractor').item.json.source_url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "89fe8c4c-a58e-4059-8369-a1934091789f",
+      "name": "Build Error Record",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        1136,
+        160
+      ],
+      "typeVersion": 3.5
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item.json;\n\n// Read warning window from config node (works whether named Workflow Config or Set Extraction Parameters)\nlet warningDays = 30;\ntry {\n  warningDays = Number($('Workflow Config').first().json.gl_expiry_warning_days ?? 30);\n} catch {\n  try {\n    warningDays = Number($('Set Extraction Parameters').first().json.gl_expiry_warning_days ?? 30);\n  } catch {\n    warningDays = 30;\n  }\n}\n\nconst rawExp = item.gl_expiration_date;\nlet daysUntilExpiration = null;\nlet glStatus = 'MISSING';\n\nif (rawExp && /^\\d{4}-\\d{2}-\\d{2}$/.test(String(rawExp).trim())) {\n  const expDate = new Date(`${String(rawExp).trim()}T00:00:00Z`);\n  const now = new Date();\n  const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));\n\n  if (!isNaN(expDate.getTime())) {\n    daysUntilExpiration = Math.round((expDate - todayUtc) / (1000 * 60 * 60 * 24));\n    if (daysUntilExpiration < 0) {\n      glStatus = 'EXPIRED';\n    } else if (daysUntilExpiration <= warningDays) {\n      glStatus = 'EXPIRING_SOON';\n    } else {\n      glStatus = 'ACTIVE';\n    }\n  }\n}\n\nreturn {\n  json: {\n    ...item,\n    gl_status: glStatus,\n    days_until_gl_expiration: daysUntilExpiration === null ? '' : daysUntilExpiration,\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        -32
+      ],
+      "id": "b108e7ab-a60d-4c24-96e6-491930176ca2",
+      "name": "Calculate GL Status"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "insured_vendor_name"
+          ],
+          "schema": [
+            {
+              "id": "insured_vendor_name",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "insured_vendor_name",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "certificate_holder_name",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "certificate_holder_name",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "producer_agency_name",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "producer_agency_name",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "certificate_date",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "certificate_date",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gl_policy_number",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "gl_policy_number",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gl_effective_date",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "gl_effective_date",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gl_expiration_date",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "gl_expiration_date",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gl_each_occurrence_limit",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "gl_each_occurrence_limit",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gl_general_aggregate_limit",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "gl_general_aggregate_limit",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "wc_policy_number",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "wc_policy_number",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "wc_expiration_date",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "wc_expiration_date",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "auto_expiration_date",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "auto_expiration_date",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "auto_combined_single_limit",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "auto_combined_single_limit",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "additional_insured_checked",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "additional_insured_checked",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "waiver_of_subrogation_checked",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "waiver_of_subrogation_checked",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "umbrella_policy_present",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "umbrella_policy_present",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "umbrella_each_occurrence_limit",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "umbrella_each_occurrence_limit",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source_url",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "source_url",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "description_of_operations",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "description_of_operations",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "schema_version",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "schema_version",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "extraction_status",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "extraction_status",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "page_count",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "page_count",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "type": "string",
+              "display": true,
+              "removed": false,
+              "required": false,
+              "displayName": "error_message",
+              "defaultMatch": false,
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "c1b577de-7efa-470b-81ac-b83999718e79",
+      "name": "Upsert COI Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        1264,
+        -32
+      ],
+      "typeVersion": 4.7
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "COI Logged Successfully",
+        "completionMessage": "=Vendor: {{ $('Calculate GL Status').item.json.insured_vendor_name }}\nGL Expiration Date: {{ $('Calculate GL Status').item.json.gl_expiration_date || 'Not Found' }}\nGL Status: {{ $('Calculate GL Status').item.json.gl_status }} ({{ $('Calculate GL Status').item.json.days_until_gl_expiration }} days)\n\nYour record has been saved to the COI Extractor tracker.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1472,
+        -32
+      ],
+      "id": "94646493-5efd-4edf-944d-269e1b4bf503",
+      "name": "Show Intake Confirmation"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "COI Could Not Be Processed",
+        "completionMessage": "=Status: {{ $json.extraction_status }}\nReason: {{ $json.error_message || 'Unable to extract PDF.' }}\n\nPlease verify the link points to an unlocked, public ACORD 25 PDF and try again.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1360,
+        160
+      ],
+      "id": "8fe96d12-f9c6-4c4f-8fec-f7184d03f897",
+      "name": "Show Extraction Error"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Set Extraction Parameters": {
+      "main": [
+        [
+          {
+            "node": "Execute COI PDF Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When COI PDF URL Submitted": {
+      "main": [
+        [
+          {
+            "node": "Set Extraction Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Extraction Success": {
+      "main": [
+        [
+          {
+            "node": "Calculate GL Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Error Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute COI PDF Extractor": {
+      "main": [
+        [
+          {
+            "node": "Check Extraction Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate GL Status": {
+      "main": [
+        [
+          {
+            "node": "Upsert COI Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert COI Row": {
+      "main": [
+        [
+          {
+            "node": "Show Intake Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Record": {
+      "main": [
+        [
+          {
+            "node": "Show Extraction Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}

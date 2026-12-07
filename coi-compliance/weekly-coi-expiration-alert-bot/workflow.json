@@ -1,0 +1,702 @@
+{
+  "name": "Weekly COI Expiration & Coverage Alert Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly COI Expiration & Coverage Alert Bot\n\n### How it works\nThis workflow runs on a weekly schedule to monitor Vendor Certificates of Insurance (ACORD 25 PDFs) listed in Google Sheets. It filters and deduplicates valid PDF URLs, skips empty sheets safely, extracts structured policy data via Apify, and evaluates expiration windows, General Liability limits, and Additional Insured endorsements in JavaScript. Each vendor's compliance status and `last_checked` date are written back to Google Sheets, while policy violations, extraction errors, and pipeline failures route to separate Slack alerts.\n\n### Setup\n* Create a Google Sheet with a `Vendor URLs` tab and paste these Row 1 headers: `pdf_url` | `insured_vendor_name` | `compliance_status` | `gl_expiration_date` | `issues_summary` | `last_checked`.\n* Connect your **Google Sheets**, **Apify** (`@apify/n8n-nodes-apify`), and **Slack** credentials, then select your spreadsheet and alert channel.\n* Test with this public sample ACORD 25 PDF in `pdf_url`:\n  `https://resources.finalsite.net/images/v1726669885/fultonschoolsorg/xqkoiokt4ksiqjda0mht/SampleCertiticateofInsuranceACORD25.pdf`\n\n### Customization\nUpdate `days_before_expiry_alert`, `min_gl_occurrence`, `require_additional_insured`, and `max_pages_per_pdf` inside `Set Compliance Thresholds` without editing JavaScript, or extend `Log Compliant Vendor` to trigger downstream webhooks.\n\n### Compliance & Liability Notice\nRuns inside your own n8n instance using your own credentials. Provided **\"AS IS\"** for operational automation—not legal or insurance advice. Always verify extracted limits, dates, and endorsements against the original PDF. Standard B2B ACORD 25 certificates only (no HIPAA/PHI or SSNs).",
+        "height": 864,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -608,
+        -304
+      ],
+      "id": "88aa4991-db2b-45dc-86db-5f9f30b24c76",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Schedule and compliance setup\n\nTriggers the weekly audit and sets compliance threshold variables.",
+        "height": 304,
+        "width": 416,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -96
+      ],
+      "id": "f1a4ffb1-08ca-406f-9ac8-4d827cd38e68",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Fetch and validate vendor URLs\n\nRetrieves vendor sheet rows, batches URLs, and verifies whether documents are present.",
+        "height": 304,
+        "width": 640,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -96
+      ],
+      "id": "4a30acb9-e11d-4655-94a8-e0dbbaccf238",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Extract and evaluate certificates\n\nExtracts COI PDF data via Apify, validates insurance policies, and updates the tracking sheet.",
+        "height": 304,
+        "width": 640,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        -96
+      ],
+      "id": "b9990ae3-0c6c-4388-9639-1f7718c9add0",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Route and notify compliance results\n\nBranches based on compliance status to send Slack alerts or record compliant vendors.",
+        "height": 672,
+        "width": 496,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        -304
+      ],
+      "id": "ecb0a0e0-34fa-4a07-a081-6f68fe76ba80",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "## Handle pipeline exceptions\n\nLogs empty sheet runs and dispatches Slack notifications when PDF extraction encounters an error.",
+        "height": 320,
+        "width": 480,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        240
+      ],
+      "id": "35ece877-c4ee-416f-8e32-88cd0aa6936a",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "id": "39f0dfd3-7189-401c-ae35-4c6d3552a43a",
+      "name": "Read URLs from Vendor Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        448,
+        32
+      ],
+      "typeVersion": 4.7,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "rtLb0qsLuauL1Xtbt",
+          "cachedResultUrl": "https://console.apify.com/actors/rtLb0qsLuauL1Xtbt/input",
+          "cachedResultName": "Batch Vendor COI & Compliance PDF Extractor (t-williams03/coi-pdf-extractor)"
+        },
+        "customBody": "={\n  \"pdf_urls\": {{ JSON.stringify($json.pdf_urls) }},\n  \"max_pages_per_pdf\": {{ $('Set Compliance Thresholds').first().json.max_pages_per_pdf }},\n  \"include_raw_notes\": false\n}",
+        "timeout": {},
+        "maxTotalChargeUsd": {}
+      },
+      "id": "9e27e069-172b-4dc5-bad9-7466ffdda652",
+      "name": "Execute COI PDF Extraction",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "position": [
+        1120,
+        32
+      ],
+      "typeVersion": 2,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f81f5ce9-715a-48cc-ae0f-adc2ec53cef5",
+              "name": "days_before_expiry_alert",
+              "type": "number",
+              "value": 30
+            },
+            {
+              "id": "d735dd1a-c541-4c5f-a288-757ab5cc1b06",
+              "name": "min_gl_occurrence",
+              "type": "number",
+              "value": 1000000
+            },
+            {
+              "id": "ed428245-cefd-4739-94c4-e21599179144",
+              "name": "require_additional_insured",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "52a3d517-6db2-4f13-9be4-5436bc2dcdba",
+              "name": "max_pages_per_pdf",
+              "type": "number",
+              "value": 10
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7cf5dcd5-7a06-4acb-ae8c-632c5760ca39",
+      "name": "Set Compliance Thresholds",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        224,
+        32
+      ],
+      "typeVersion": 3.5
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "009ff922-e39a-4fe8-834b-9dd4a1e5abbf",
+      "name": "Weekly Compliance Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        0,
+        32
+      ],
+      "typeVersion": 1.4
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst seen = new Set();\nconst validUrls = [];\n\nfor (const row of rows) {\n  const raw = String(row.json?.pdf_url || '').trim();\n  if (!raw) continue;\n  if (!/^https?:\\/\\/\\S+$/i.test(raw)) continue;\n  if (seen.has(raw)) continue;\n  seen.add(raw);\n  validUrls.push(raw);\n}\n\nreturn [\n  {\n    json: {\n      pdf_urls: validUrls,\n      valid_count: validUrls.length,\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        32
+      ],
+      "id": "270366f6-9b7f-4781-bf46-dfa543815bdc",
+      "name": "Filter & Batch Valid URLs"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4fb39ac9-32dc-44ec-8777-805845a35b6f",
+              "name": "status",
+              "value": "SKIPPED_EMPTY_SHEET",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        400
+      ],
+      "id": "e44ad22e-2957-4ac9-bc67-f179a3ce6976",
+      "name": "Log Empty Sheet Run"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "text": "=:rotating_light: *COI Monitor Pipeline Error:* Apify extraction failed during the weekly run. Error: {{ $json.error || 'Check n8n execution log.' }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1360,
+        400
+      ],
+      "id": "49c9da2e-be96-4d1a-9636-38c2e3713cb6",
+      "name": "Send Pipeline Error Alert"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const coi = $input.item.json;\nconst config = $('Set Compliance Thresholds').first().json;\n\nconst daysThreshold = Number(config.days_before_expiry_alert ?? 30);\nconst minGlLimit = Number(config.min_gl_occurrence ?? 1000000);\nconst requireAddlInsured = Boolean(config.require_additional_insured ?? true);\n\nconst failures = [];\nconst warnings = [];\nconst vendor = coi.insured_vendor_name || 'Unknown Vendor';\nconst pdfUrl = coi.source_url || '';\nconst todayIso = new Date().toISOString().split('T')[0];\n\nlet complianceStatus = 'COMPLIANT';\n\n// 1. Extraction Gate\nif (coi.extraction_status !== 'SUCCESS') {\n  complianceStatus = 'EXTRACTION_ERROR';\n  failures.push(\n    `Extraction failed (${coi.extraction_status}): ${coi.error_message || 'Unable to process PDF'}`\n  );\n} else {\n  // 2. Policy Expiration Checks\n  const today = new Date();\n  today.setUTCHours(0, 0, 0, 0);\n\n  const checkExpiry = (label, dateStr) => {\n    if (!dateStr) return;\n    const expDate = new Date(`${dateStr}T00:00:00Z`);\n    if (isNaN(expDate.getTime())) return;\n    const daysLeft = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));\n\n    if (daysLeft < 0) {\n      failures.push(`${label} EXPIRED on ${dateStr} (${Math.abs(daysLeft)} days ago)`);\n    } else if (daysLeft <= daysThreshold) {\n      warnings.push(`${label} expiring soon on ${dateStr} (${daysLeft} days left)`);\n    }\n  };\n\n  if (!coi.gl_expiration_date) {\n    failures.push('Missing General Liability expiration date');\n  } else {\n    checkExpiry('General Liability', coi.gl_expiration_date);\n  }\n  checkExpiry(\"Workers' Comp\", coi.wc_expiration_date);\n  checkExpiry('Auto Liability', coi.auto_expiration_date);\n\n  // 3. GL Each Occurrence Limit\n  if (coi.gl_each_occurrence_limit == null || Number(coi.gl_each_occurrence_limit) < minGlLimit) {\n    const actual =\n      coi.gl_each_occurrence_limit != null\n        ? `$${Number(coi.gl_each_occurrence_limit).toLocaleString('en-US')}`\n        : 'Missing';\n    failures.push(\n      `GL Each Occurrence (${actual}) is below required $${minGlLimit.toLocaleString('en-US')}`\n    );\n  }\n\n  // 4. Additional Insured Endorsement\n  if (requireAddlInsured && coi.additional_insured_checked !== true) {\n    failures.push('Additional Insured checkbox is NOT checked');\n  }\n\n  if (failures.length > 0) {\n    complianceStatus = 'NON_COMPLIANT';\n  } else if (warnings.length > 0) {\n    complianceStatus = 'EXPIRING_SOON';\n  }\n}\n\nconst allIssues = [...failures, ...warnings];\nconst issuesSummary = allIssues.length > 0 ? allIssues.join('; ') : 'All checks passed';\n\nconst icon =\n  complianceStatus === 'EXTRACTION_ERROR'\n    ? ':warning:'\n    : complianceStatus === 'NON_COMPLIANT'\n    ? ':rotating_light:'\n    : ':hourglass_flowing_sand:';\n\nconst alertMessage =\n  complianceStatus !== 'COMPLIANT'\n    ? [\n        `${icon} *COI ${complianceStatus.replace('_', ' ')} — ${vendor}*`,\n        ...allIssues.map((i) => `• ${i}`),\n        `• *Source PDF:* ${pdfUrl || 'N/A'}`,\n        `_Automated check — verify limits, dates, and endorsements against the original PDF._`,\n      ].join('\\n')\n    : '';\n\nreturn {\n  json: {\n    pdf_url: pdfUrl,\n    insured_vendor_name: vendor,\n    compliance_status: complianceStatus,\n    gl_expiration_date: coi.gl_expiration_date || '',\n    issues_summary: issuesSummary,\n    last_checked: todayIso,\n    alert_message: alertMessage,\n  },\n};"
+      },
+      "id": "a614d884-557c-432d-b12e-49536acb56ac",
+      "name": "Evaluate Policy Compliance",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1344,
+        32
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Evaluate Policy Compliance').item.json.compliance_status }}",
+                    "rightValue": "^(NON_COMPLIANT|EXPIRING_SOON)$",
+                    "operator": {
+                      "type": "string",
+                      "operation": "regex"
+                    },
+                    "id": "d51a011c-53ff-4b77-9567-2bd1b57aab55"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Policy Alert"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "635d1d94-3fd1-44f9-9654-7026a0c5c2f3",
+                    "leftValue": "={{ $('Evaluate Policy Compliance').item.json.compliance_status }}",
+                    "rightValue": "EXTRACTION_ERROR",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Extraction Error"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1792,
+        16
+      ],
+      "id": "40d90e30-7f14-4e63-8f8b-2553491b3021",
+      "name": "Route Compliance Outcome"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "text": "={{ $('Evaluate Policy Compliance').item.json.alert_message }}",
+        "otherOptions": {
+          "unfurl_links": false
+        }
+      },
+      "id": "ef327a0b-0ce1-49f5-8939-ab0d7c65aff3",
+      "name": "Policy Alert",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2064,
+        -176
+      ],
+      "typeVersion": 2.7
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "text": "={{ $('Evaluate Policy Compliance').item.json.alert_message }}",
+        "otherOptions": {
+          "unfurl_links": false
+        }
+      },
+      "id": "86c552b3-730f-49b0-8171-6b16572b4ef7",
+      "name": "Extraction Error",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2064,
+        16
+      ],
+      "typeVersion": 2.7
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "55d7d906-22e1-4b15-90e0-b974d1a44055",
+              "name": "status",
+              "type": "string",
+              "value": "COMPLIANT"
+            },
+            {
+              "id": "521999d5-9e9a-4327-a96b-20c2beb1021e",
+              "name": "insured_vendor_name",
+              "type": "string",
+              "value": "={{ $('Evaluate Policy Compliance').item.json.insured_vendor_name }}"
+            },
+            {
+              "id": "d00f220f-1d39-4fff-9e28-c269dcc002fd",
+              "name": "gl_expiration_date",
+              "type": "string",
+              "value": "={{ $('Evaluate Policy Compliance').item.json.gl_expiration_date }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ff482cfb-7b29-40bd-a8f1-f9daefdba7d1",
+      "name": "Log Compliant Vendor",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2048,
+        192
+      ],
+      "typeVersion": 3.5
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "92a40c26-67f6-49a9-a9dd-947d7a7b568f",
+              "leftValue": "={{ $json.valid_count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        32
+      ],
+      "id": "e73f72ac-21c9-4ba6-aef3-f987eccba3f4",
+      "name": "Has Valid URLs?"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "",
+          "cachedResultName": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "pdf_url"
+          ],
+          "schema": [
+            {
+              "id": "pdf_url",
+              "displayName": "pdf_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "insured_vendor_name",
+              "displayName": "insured_vendor_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "compliance_status",
+              "displayName": "compliance_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gl_expiration_date",
+              "displayName": "gl_expiration_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "issues_summary",
+              "displayName": "issues_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_checked",
+              "displayName": "last_checked",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        32
+      ],
+      "id": "cbd9eb3a-978b-4546-8be2-310dbf6b070d",
+      "name": "Update Vendor Compliance Sheet"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Read URLs from Vendor Sheets": {
+      "main": [
+        [
+          {
+            "node": "Filter & Batch Valid URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute COI PDF Extraction": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Policy Compliance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Pipeline Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Compliance Thresholds": {
+      "main": [
+        [
+          {
+            "node": "Read URLs from Vendor Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Compliance Check": {
+      "main": [
+        [
+          {
+            "node": "Set Compliance Thresholds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Batch Valid URLs": {
+      "main": [
+        [
+          {
+            "node": "Has Valid URLs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Policy Compliance": {
+      "main": [
+        [
+          {
+            "node": "Update Vendor Compliance Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Compliance Outcome": {
+      "main": [
+        [
+          {
+            "node": "Policy Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extraction Error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Compliant Vendor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid URLs?": {
+      "main": [
+        [
+          {
+            "node": "Execute COI PDF Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Empty Sheet Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Vendor Compliance Sheet": {
+      "main": [
+        [
+          {
+            "node": "Route Compliance Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}
