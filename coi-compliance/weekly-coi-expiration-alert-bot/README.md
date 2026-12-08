@@ -1,5 +1,7 @@
 # Weekly COI Expiration & Coverage Alert Bot
 
+![Workflow Canvas](./canvas.png)
+
 A closed-loop, 14-node **n8n** compliance monitoring workflow by **Hemlock Logic** that audits a Google Sheet of Vendor Certificate of Insurance (ACORD 25) PDF URLs on a weekly schedule—evaluating General Liability, Workers' Comp, and Auto policies in deterministic JavaScript, writing audit statuses back to the sheet in place, and routing actionable alerts to Slack.
 
 * **Workflow File:** [`workflow.json`](./workflow.json)

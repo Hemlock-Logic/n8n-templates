@@ -1,5 +1,7 @@
 # Vendor COI PDF Intake Form → Google Sheets Tracker
 
+![Workflow Canvas](./canvas.png)
+
 A stateful, 9-node **n8n** intake workflow by **Hemlock Logic** that turns any Vendor Certificate of Insurance (ACORD 25) PDF URL into a structured, deduplicated row in Google Sheets—with automatic General Liability expiration status calculation and instant submitter confirmation or error screens.
 
 * **Workflow File:** [`workflow.json`](./workflow.json)

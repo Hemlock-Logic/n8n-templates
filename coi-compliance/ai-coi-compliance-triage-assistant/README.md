@@ -1,5 +1,7 @@
 # AI Vendor COI Compliance Triage Assistant
 
+![Workflow Canvas](./canvas.png)
+
 A structured, 15-node **n8n** AI Agent workflow by **Hemlock Logic** that lets operations and compliance teams triage Vendor Certificates of Insurance (ACORD 25 PDFs) directly inside n8n's built-in Chat UI—combining Google Gemini conversation and memory with multimodal PDF extraction and deterministic JavaScript rule evaluation.
 
 * **Workflow File:** [`workflow.json`](./workflow.json)
