@@ -77,7 +77,7 @@ Click **Open chat** at the bottom of the n8n canvas and run through these quick 
    ```
 3. **Unreachable PDF Error Handling (`ERROR_FETCH`):**
    ```text
-  Check this COI: https://example.com/missing-coi.pdf
+   Check this COI: https://example.com/missing-coi.pdf
    ```
 
 ---
