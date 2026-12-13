@@ -1,0 +1,700 @@
+{
+  "name": "Lien Waiver AP Exception Gate — Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Lien Waiver AP Exception Gate\n\n### How it works\nThis 10-node workflow screens subcontractor construction lien waivers (50-state statutory & custom GC PDFs) before Accounts Payable releases payment. It validates incoming PDF URLs, extracts 19 typed fields via Apify, evaluates deterministic JavaScript AP hold rules (signatures, notarization, exceptions/carve-outs, and disputed extras), upserts each waiver to Google Sheets by `source_url`, and routes to Approved, Payment Hold, or Error Form Ending screens.\n\n### Setup\n* Create a Google Sheet with an `AP Waiver Log` tab and paste these Row 1 headers (`A1:R1`): `source_url`, `ap_gate_status`, `hold_reasons`, `waiver_type`, `is_conditional`, `is_final_payment`, `governing_state`, `claimant_vendor_name`, `customer_gc_name`, `project_name_or_location`, `through_date`, `payment_amount_usd`, `disputed_claims_or_extras_usd`, `is_signed`, `signature_date`, `is_notarized`, `has_exceptions_or_carveouts`, `exceptions_summary`.\n* Connect your Apify (`@apify/n8n-nodes-apify`) and Google Sheets credentials, then select your spreadsheet and `AP Waiver Log` tab in **Upsert AP Waiver Log**.\n* Test with this public sample lien waiver PDF (triggers `HOLD_EXCEPTION` on unsigned status): `https://quantumss.com/projectmanager/CommunicationsSamples/cw-rfp.pdf`\n\n### Customization\nUpdate `require_signature`, `require_notarization`, `block_on_exceptions`, `block_on_disputed_extras`, and `max_pages_per_pdf` inside **Set AP Gate Rules** without editing JavaScript, or connect Slack/email alerts after **Route AP Gate Outcome**.\n\n### Compliance & Liability Notice\nRuns inside your own n8n instance using your own credentials. Provided \"AS IS\" for operational AP triage—not legal advice on state statutory lien waiver enforceability. Always verify extracted fields (`waiver_type`, `is_signed`, `is_notarized`, exceptions, and dollar amounts) against the original PDF before releasing payment. Standard B2B construction lien waivers only (no HIPAA/PHI, SSNs, W-2s, I-9s, or bank account credentials).",
+        "height": 688,
+        "width": 720
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        -240
+      ],
+      "id": "3f037b02-8e38-4fcb-a4fb-12158c179967",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "### Collect intake & AP rules\nCaptures a submitted lien waiver PDF URL and loads centralized AP payment-hold thresholds.",
+        "height": 336,
+        "width": 416,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        16,
+        -96
+      ],
+      "id": "530dcdb7-5807-433e-802d-b9f26de57fbc",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "### Validate URL & extract waiver\nBlocks malformed URLs before calling Apify (`t-williams03/lien-waiver-pdf-extractor`), with error output routed to fallback.",
+        "height": 448,
+        "width": 496,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -208
+      ],
+      "id": "485e575c-90a9-47cb-83d8-622717c28cc5",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "### Evaluate AP gate & log row\nRuns deterministic JS hold checks (`APPROVE_RELEASE`, `HOLD_EXCEPTION`, `EXTRACTION_ERROR`) and upserts the audit record in Google Sheets by `source_url`.",
+        "height": 480,
+        "width": 400,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -240
+      ],
+      "id": "fa7c4aa9-6ec7-4366-aaf6-e2f5f5da794c",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "formTitle": "Construction Lien Waiver AP Intake",
+        "formDescription": "Submit a public PDF URL for a subcontractor construction lien waiver to extract fields, run AP payment-hold checks, and log the result to Google Sheets.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "pdf_url",
+              "placeholder": "https://example.com/subcontractor-lien-waiver.pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "9525109e-af5c-4f22-8681-925fcd12f5bd",
+      "name": "Lien Waiver AP Intake Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "position": [
+        80,
+        64
+      ],
+      "webhookId": "7a68bdbc-38ea-43d6-93b1-c12e45228f51",
+      "typeVersion": 2.6
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "09aa47d9-1c06-4c73-bd6c-d4b0ae113382",
+              "name": "pdf_url",
+              "type": "string",
+              "value": "={{ ($json.pdf_url || '').trim() }}"
+            },
+            {
+              "id": "2805551f-8164-462a-b191-59fa4f149742",
+              "name": "max_pages_per_pdf",
+              "type": "number",
+              "value": 10
+            },
+            {
+              "id": "4b4681b6-d8b2-4da3-90b4-18c383ac3799",
+              "name": "include_raw_notes",
+              "type": "boolean",
+              "value": false
+            },
+            {
+              "id": "cc7539a3-02a9-42f3-849b-2508651e83ca",
+              "name": "require_signature",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "1edc0496-229e-4daf-9e26-93269ab07808",
+              "name": "require_notarization",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "e70f3365-571b-4413-a457-6c88b225dc0a",
+              "name": "block_on_exceptions",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "246579c8-dca9-4862-b433-36174fb5812f",
+              "name": "block_on_disputed_extras",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f50a7c6a-a6cd-4ea2-83d4-428d3ee78aed",
+      "name": "Set AP Gate Rules",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        304,
+        64
+      ],
+      "typeVersion": 3.5
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "388ac9c3-fd52-45b4-aa5f-9d56c492af68",
+              "leftValue": "={{ $json.pdf_url }}",
+              "rightValue": "https://",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            },
+            {
+              "id": "41ab4116-1ead-43d0-8a54-e4c62be5d58c",
+              "leftValue": "={{ $json.pdf_url }}",
+              "rightValue": "http://",
+              "operator": {
+                "type": "string",
+                "operation": "startsWith"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "4528333d-5608-4ca0-97a4-74c218b2c91b",
+      "name": "Has Valid PDF URL?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        480,
+        64
+      ],
+      "typeVersion": 2.4
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "gk9rij3BVEyCIncx8",
+          "mode": "list",
+          "cachedResultName": "Construction Lien Waiver PDF Extractor (50-State) (t-williams03/lien-waiver-pdf-extractor)",
+          "cachedResultUrl": "https://console.apify.com/actors/gk9rij3BVEyCIncx8/input"
+        },
+        "customBody": "={{\n  JSON.stringify({\n    pdf_urls: [$json.pdf_url],\n    max_pages_per_pdf: $json.max_pages_per_pdf,\n    include_raw_notes: $json.include_raw_notes\n  })\n}}",
+        "timeout": {},
+        "memory": 512,
+        "maxTotalChargeUsd": {}
+      },
+      "id": "d9744067-54d6-4fd1-aec0-6295bdae00e5",
+      "name": "Extract Lien Waiver PDF",
+      "type": "@apify/n8n-nodes-apify.apify",
+      "position": [
+        704,
+        -64
+      ],
+      "typeVersion": 2,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rules = $('Set AP Gate Rules').first().json;\nconst requireSignature = rules.require_signature !== false;\nconst requireNotarization = rules.require_notarization === true;\nconst blockOnExceptions = rules.block_on_exceptions !== false;\nconst blockOnDisputedExtras = rules.block_on_disputed_extras !== false;\n\nreturn $input.all().map((item) => {\n  const d = item.json || {};\n  const extractionStatus = d.extraction_status || 'ERROR_UNKNOWN';\n  const sourceUrl = d.source_url || rules.pdf_url || '';\n\n  let apGateStatus = 'APPROVE_RELEASE';\n  let holdReasons = 'None — cleared all AP gate rules';\n\n  if (extractionStatus !== 'SUCCESS') {\n    apGateStatus = 'EXTRACTION_ERROR';\n    holdReasons = d.error_message\n      ? `${extractionStatus}: ${d.error_message}`\n      : extractionStatus;\n  } else {\n    const reasons = [];\n\n    if (!d.waiver_type) reasons.push('Missing waiver type');\n    if (!d.claimant_vendor_name) reasons.push('Missing claimant/vendor name');\n    if (d.payment_amount_usd === null || d.payment_amount_usd === undefined || d.payment_amount_usd === '') {\n      reasons.push('Missing payment amount');\n    }\n    if (requireSignature && d.is_signed !== true) {\n      reasons.push('Waiver is unsigned');\n    }\n    if (requireNotarization && d.is_notarized !== true) {\n      reasons.push('Waiver is not notarized');\n    }\n    if (blockOnExceptions && d.has_exceptions_or_carveouts === true) {\n      const detail = d.exceptions_summary ? `: ${d.exceptions_summary}` : '';\n      reasons.push(`Exceptions/carve-outs noted${detail}`);\n    }\n\n    const disputedAmt = Number(d.disputed_claims_or_extras_usd || 0);\n    if (blockOnDisputedExtras && disputedAmt > 0) {\n      reasons.push(`Disputed claims/extras listed ($${disputedAmt.toLocaleString('en-US')})`);\n    }\n\n    if (reasons.length > 0) {\n      apGateStatus = 'HOLD_EXCEPTION';\n      holdReasons = reasons.join(' | ');\n    }\n  }\n\n  return {\n    json: {\n      source_url: sourceUrl,\n      ap_gate_status: apGateStatus,\n      hold_reasons: holdReasons,\n      waiver_type: d.waiver_type ?? '',\n      is_conditional: d.is_conditional ?? '',\n      is_final_payment: d.is_final_payment ?? '',\n      governing_state: d.governing_state ?? '',\n      claimant_vendor_name: d.claimant_vendor_name ?? '',\n      customer_gc_name: d.customer_gc_name ?? '',\n      project_name_or_location: d.project_name_or_location ?? '',\n      through_date: d.through_date ?? '',\n      payment_amount_usd: d.payment_amount_usd ?? '',\n      disputed_claims_or_extras_usd: d.disputed_claims_or_extras_usd ?? '',\n      is_signed: d.is_signed ?? '',\n      signature_date: d.signature_date ?? '',\n      is_notarized: d.is_notarized ?? '',\n      has_exceptions_or_carveouts: d.has_exceptions_or_carveouts ?? '',\n      exceptions_summary: d.exceptions_summary ?? '',\n      extraction_status: extractionStatus,\n      error_message: d.error_message ?? '',\n    },\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        -128
+      ],
+      "id": "385679ff-038a-4470-968b-be54121671bc",
+      "name": "Evaluate AP Payment Gate"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ap_gate_status }}",
+                    "rightValue": "APPROVE_RELEASE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "79d192e2-10c3-4645-85c0-0334eb615c24"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Approve Release"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "63c6f2ad-6919-4043-839b-054497490903",
+                    "leftValue": "={{ $json.ap_gate_status }}",
+                    "rightValue": "HOLD_EXCEPTION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Hold Exception"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Extraction Error"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1440,
+        -48
+      ],
+      "id": "e61c2218-7539-4f2c-b826-309221514eff",
+      "name": "Route AP Gate Outcome"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "AP Payment Release Approved",
+        "completionMessage": "=Claimant: {{ $json.claimant_vendor_name }}\nWaiver Type: {{ $json.waiver_type }} ({{ $json.governing_state || 'State N/A' }})\nPayment Amount: ${{ Number($json.payment_amount_usd || 0).toLocaleString('en-US') }}\nThrough Date: {{ $json.through_date || 'N/A' }}\nStatus: APPROVE_RELEASE — Logged to AP Waiver Log.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1728,
+        -288
+      ],
+      "id": "3464773c-1edd-4690-aa14-a1dc5ed8da65",
+      "name": "Show Payment Release Approved",
+      "webhookId": "b356e60b-79e1-4d71-bb5e-85fa366fb55d"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "AP Payment Hold — Exception Flagged",
+        "completionMessage": "=Claimant: {{ $json.claimant_vendor_name || 'Unknown' }}\nWaiver Type: {{ $json.waiver_type || 'Unknown' }}\nPayment Amount: ${{ Number($json.payment_amount_usd || 0).toLocaleString('en-US') }}\nHold Reasons: {{ $json.hold_reasons }}\n\nLogged to AP Waiver Log for manual AP review before releasing payment.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1728,
+        -32
+      ],
+      "id": "73c1a17f-63b8-407f-9c88-693b21d64b69",
+      "name": "Show AP Payment Hold",
+      "webhookId": "c4a91e32-8b74-4d62-9f1a-72e5c1b804d9"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Lien Waiver Intake or Extraction Error",
+        "completionMessage": "=We could not process this lien waiver PDF.\nDetails: {{ $json.hold_reasons || $json.error_message || $json.message || 'Invalid PDF URL (must start with http:// or https://).' }}\n\nVerify the URL points to a public, unencrypted PDF and resubmit (failed/encrypted files incur $0 extraction cost).",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1728,
+        208
+      ],
+      "id": "9fa28c2a-97e0-4d21-b872-9ed8c2b0233e",
+      "name": "Show Intake or Extraction Error",
+      "webhookId": "097a2941-5f4e-490d-ba5b-d35cda9a400f"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "AP Waiver Log"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "source_url"
+          ],
+          "schema": [
+            {
+              "id": "source_url",
+              "displayName": "source_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ap_gate_status",
+              "displayName": "ap_gate_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "hold_reasons",
+              "displayName": "hold_reasons",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "waiver_type",
+              "displayName": "waiver_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_conditional",
+              "displayName": "is_conditional",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_final_payment",
+              "displayName": "is_final_payment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "governing_state",
+              "displayName": "governing_state",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "claimant_vendor_name",
+              "displayName": "claimant_vendor_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "customer_gc_name",
+              "displayName": "customer_gc_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "project_name_or_location",
+              "displayName": "project_name_or_location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "through_date",
+              "displayName": "through_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "payment_amount_usd",
+              "displayName": "payment_amount_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "disputed_claims_or_extras_usd",
+              "displayName": "disputed_claims_or_extras_usd",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_signed",
+              "displayName": "is_signed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "signature_date",
+              "displayName": "signature_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "is_notarized",
+              "displayName": "is_notarized",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "has_exceptions_or_carveouts",
+              "displayName": "has_exceptions_or_carveouts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "exceptions_summary",
+              "displayName": "exceptions_summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "76a19f6a-ae8e-4513-b064-808cd432c799",
+      "name": "Upsert AP Waiver Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        1200,
+        -128
+      ],
+      "typeVersion": 4.7
+    },
+    {
+      "parameters": {
+        "content": "### Route AP outcome & respond\nBranches by `ap_gate_status` to display an AP approval, itemized payment-hold notice, or clean intake/extraction error screen.",
+        "height": 768,
+        "width": 608,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        -368
+      ],
+      "id": "b0e9f469-fc11-4a76-b7a1-eaff01670fb7",
+      "name": "Sticky Note4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Lien Waiver AP Intake Form": {
+      "main": [
+        [
+          {
+            "node": "Set AP Gate Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set AP Gate Rules": {
+      "main": [
+        [
+          {
+            "node": "Has Valid PDF URL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid PDF URL?": {
+      "main": [
+        [
+          {
+            "node": "Extract Lien Waiver PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Intake or Extraction Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Lien Waiver PDF": {
+      "main": [
+        [
+          {
+            "node": "Evaluate AP Payment Gate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Intake or Extraction Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate AP Payment Gate": {
+      "main": [
+        [
+          {
+            "node": "Upsert AP Waiver Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route AP Gate Outcome": {
+      "main": [
+        [
+          {
+            "node": "Show Payment Release Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show AP Payment Hold",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show Intake or Extraction Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert AP Waiver Log": {
+      "main": [
+        [
+          {
+            "node": "Route AP Gate Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "tags": []
+}
