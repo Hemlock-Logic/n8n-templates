@@ -69,7 +69,7 @@ Click **Open chat** at the bottom of the n8n canvas and run through these quick 
 
 1. **Full Extraction & Compliance Triage (Sample ACORD 25 PDF):**
    ```text
-   Check this COI and tell me if it meets our GL limit and expiration rules: [https://resources.finalsite.net/images/v1726669885/fultonschoolsorg/xqkoiokt4ksiqjda0mht/SampleCertiticateofInsuranceACORD25.pdf](https://resources.finalsite.net/images/v1726669885/fultonschoolsorg/xqkoiokt4ksiqjda0mht/SampleCertiticateofInsuranceACORD25.pdf)
+   Check this COI and tell me if it meets our GL limit and expiration rules: https://resources.finalsite.net/images/v1726669885/fultonschoolsorg/xqkoiokt4ksiqjda0mht/SampleCertiticateofInsuranceACORD25.pdf
    ```
 2. **Follow-Up Memory Check (No Re-Extraction):**
    ```text
@@ -77,7 +77,7 @@ Click **Open chat** at the bottom of the n8n canvas and run through these quick 
    ```
 3. **Unreachable PDF Error Handling (`ERROR_FETCH`):**
    ```text
-   Check this COI: [https://example.com/missing-coi.pdf](https://example.com/missing-coi.pdf)
+  Check this COI: https://example.com/missing-coi.pdf
    ```
 
 ---
